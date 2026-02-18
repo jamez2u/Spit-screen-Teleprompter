@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Page-Flip Teleprompter</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-color: #1a1a1a;
+            --text-color: #ffffff;
+            --accent: #00ff88;
+            --panel-bg: #0a0a0a;
+            --border: #333;
+            --active-border: var(--accent);
+        }
+
+        body {
+            font-family: 'Source Serif 4', serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+            position: relative;
+        }
+
+        .controls-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(10, 10, 10, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            padding: 15px 20px;
+            z-index: 1000;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .control-group label {
+            font-family: 'Outfit', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            color: #999;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button, input, select {
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            padding: 8px 16px;
+            border: 1px solid var(--border);
+            background: var(--panel-bg);
+            color: var(--text-color);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            border-color: var(--accent);
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        button.active {
+            background: var(--accent);
+            color: var(--bg-color);
+            border-color: var(--accent);
+            font-weight: 600;
+        }
+
+        input[type="number"] {
+            width: 80px;
+        }
+
+        .panels-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            padding-top: 80px;
+            gap: 50px;
+            padding-left: 20px;
+            padding-right: 20px;
+            padding-bottom: 20px;
+        }
+
+        .panel {
+            flex: 1;
+            background: var(--panel-bg);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel.active {
+            border-color: var(--active-border);
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
+        }
+
+        .panel.next {
+            border-color: #666;
+        }
+
+        .panel-header {
+            padding: 20px 30px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .panel-label {
+            font-family: 'Outfit', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: color 0.3s ease;
+        }
+
+        .panel.active .panel-label {
+            color: var(--accent);
+        }
+
+        .page-number {
+            font-family: 'Outfit', sans-serif;
+            font-size: 11px;
+            color: #666;
+            font-weight: 500;
+        }
+
+        .phone-spacer {
+            width: 240px;
+            background: transparent;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .phone-guide {
+            width: 100%;
+            height: 250px;
+            border: 2px dashed #333;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Outfit', sans-serif;
+            font-size: 11px;
+            color: #444;
+            text-align: center;
+            padding: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .text-content {
+            padding: 40px;
+            height: 100%;
+            overflow: hidden;
+            font-size: 32px;
+            line-height: 1.7;
+            font-weight: 400;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+        }
+
+        .text-content p {
+            margin-bottom: 35px;
+        }
+
+        .page-indicator {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Outfit', sans-serif;
+            font-size: 11px;
+            color: #666;
+            padding: 6px 12px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 20px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .panel.active .page-indicator {
+            opacity: 1;
+            color: var(--accent);
+        }
+
+        textarea {
+            width: 100%;
+            height: 200px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-color);
+            font-family: 'Source Serif 4', serif;
+            font-size: 16px;
+            padding: 15px;
+            resize: vertical;
+            margin-top: 10px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(5px);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal-content {
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 30px;
+            max-width: 700px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            font-family: 'Outfit', sans-serif;
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--accent);
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #666;
+            margin-right: 8px;
+            transition: background 0.3s ease;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .status-indicator.active {
+            background: var(--accent);
+            box-shadow: 0 0 10px var(--accent);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .theme-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .theme-btn {
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+
+        .progress-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--border);
+            z-index: 1000;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .timer-display {
+            font-family: 'Outfit', sans-serif;
+            font-size: 14px;
+            color: #999;
+            font-weight: 500;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @media (max-width: 1200px) {
+            .text-content {
+                font-size: 28px;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .text-content {
+                font-size: 24px;
+            }
+        }
+
+        .help-text {
+            font-size: 13px;
+            color: #999;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls-bar">
+        <div class="control-group">
+            <button id="editScriptBtn">📝 Edit Script</button>
+            <button id="startBtn">▶ Start</button>
+            <button id="pauseBtn" class="hidden">⏸ Pause</button>
+            <button id="resetBtn">↺ Reset</button>
+        </div>
+
+        <div class="control-group">
+            <label>Page Duration</label>
+            <input type="number" id="durationControl" min="5" max="120" value="10" step="1">
+            <span>sec</span>
+        </div>
+
+        <div class="control-group">
+            <label>Font Size</label>
+            <input type="number" id="fontSizeControl" min="16" max="72" value="32" step="2">
+            <span>px</span>
+        </div>
+
+        <div class="control-group theme-controls">
+            <button id="darkTheme" class="theme-btn active">🌙 Dark</button>
+            <button id="lightTheme" class="theme-btn">☀️ Light</button>
+            <button id="highContrastTheme" class="theme-btn">⚡ High Contrast</button>
+        </div>
+
+        <div class="control-group">
+            <span class="status-indicator" id="statusIndicator"></span>
+            <span id="statusText">Ready</span>
+        </div>
+
+        <div class="control-group">
+            <span class="timer-display" id="timerDisplay">--</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="panels-container">
+            <div class="panel active" id="leftPanel">
+                <div class="panel-header">
+                    <div class="panel-label">Reading Now</div>
+                    <div class="page-number" id="leftPageNum">Page 1</div>
+                </div>
+                <div class="text-content" id="leftText"></div>
+                <div class="page-indicator">Currently Reading</div>
+            </div>
+
+            <div class="phone-spacer">
+                <div class="phone-guide">iPhone<br>Position</div>
+            </div>
+
+            <div class="panel next" id="rightPanel">
+                <div class="panel-header">
+                    <div class="panel-label">Next Up</div>
+                    <div class="page-number" id="rightPageNum">Page 2</div>
+                </div>
+                <div class="text-content" id="rightText"></div>
+                <div class="page-indicator">Currently Reading</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="modal" id="scriptModal">
+        <div class="modal-content">
+            <div class="modal-header">Edit Your Script</div>
+            <p class="help-text">
+                Your script will be split into pages that fit in each window without scrolling. Each window will show about 3 lines of text. 
+                You'll read everything in the left panel, then everything in the right panel, and they'll alternate automatically 
+                every <strong id="durationDisplay">10</strong> seconds after you finish reading.
+            </p>
+            <textarea id="scriptInput" placeholder="Paste your script here...
+
+Each line of text will be treated as a separate item. The teleprompter will group them into pages (about 3 lines per window).
+
+First line here.
+Second line here.
+Third line here.
+
+These first 3 lines will fill the left window, then the next 3 will fill the right window, and so on."></textarea>
+            <div style="margin-top: 20px; display: flex; gap: 10px;">
+                <button id="saveScriptBtn" style="flex: 1;">💾 Save Script</button>
+                <button id="cancelScriptBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State management
+        let currentSide = 'left'; // Which side is currently being read
+        let currentPageIndex = 0; // Which page we're on
+        let pages = []; // Array of all pages
+        let isPlaying = false;
+        let pageDuration = 10; // seconds
+        let timerInterval = null;
+        let timeRemaining = 0;
+        let fullScript = '';
+
+        // DOM elements
+        const leftPanel = document.getElementById('leftPanel');
+        const rightPanel = document.getElementById('rightPanel');
+        const leftText = document.getElementById('leftText');
+        const rightText = document.getElementById('rightText');
+        const leftPageNum = document.getElementById('leftPageNum');
+        const rightPageNum = document.getElementById('rightPageNum');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const editScriptBtn = document.getElementById('editScriptBtn');
+        const durationControl = document.getElementById('durationControl');
+        const fontSizeControl = document.getElementById('fontSizeControl');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const statusText = document.getElementById('statusText');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const scriptModal = document.getElementById('scriptModal');
+        const scriptInput = document.getElementById('scriptInput');
+        const saveScriptBtn = document.getElementById('saveScriptBtn');
+        const cancelScriptBtn = document.getElementById('cancelScriptBtn');
+        const darkTheme = document.getElementById('darkTheme');
+        const lightTheme = document.getElementById('lightTheme');
+        const highContrastTheme = document.getElementById('highContrastTheme');
+        const progressFill = document.getElementById('progressFill');
+        const durationDisplay = document.getElementById('durationDisplay');
+
+        // Default script
+        const defaultScript = `Welcome to my channel! Today we're going to talk about something really important.
+
+Let me start by giving you some background on this topic.
+
+First, let's discuss the main concept. It's actually quite simple when you break it down.
+
+The key thing to remember is that practice makes perfect.
+
+Now, here's where things get really interesting.
+
+This technique has been tested and proven to work effectively.
+
+Let me give you a practical example to illustrate this point.
+
+You would start by taking a deep breath and centering yourself.
+
+The results speak for themselves with consistent practice.
+
+But don't just take my word for it - try it yourself.
+
+Remember, the most important thing is to stay consistent with your efforts.
+
+I want to thank you for watching today. Your support means everything.
+
+If you found this helpful, please hit that like button and subscribe.
+
+Don't forget to share this with someone who might benefit from it.
+
+I'll see you in the next video. Until then, keep practicing!`;
+
+        // Initialize
+        function init() {
+            fullScript = defaultScript;
+            scriptInput.value = fullScript;
+            parseScript();
+            displayPages();
+            updateStatus('Ready - Press Start to Begin', false);
+            updateProgress();
+        }
+
+        // Parse script into pages
+        function parseScript() {
+            const paragraphs = fullScript
+                .split('\n')
+                .map(p => p.trim())
+                .filter(p => p.length > 0);
+            
+            // Group paragraphs into pages (3 paragraphs per page to ensure it fits without scrolling)
+            pages = [];
+            const paragraphsPerPage = 3;
+            
+            for (let i = 0; i < paragraphs.length; i += paragraphsPerPage) {
+                const chunk = paragraphs.slice(i, i + paragraphsPerPage);
+                pages.push(chunk.join('\n\n'));
+            }
+            
+            currentPageIndex = 0;
+        }
+
+        // Display current pages
+        function displayPages() {
+            // Determine which panel to update based on which one was just read
+            // If we're about to read left (currentSide = 'left'), that means we just finished right
+            // If we're about to read right (currentSide = 'right'), that means we just finished left
+            
+            if (currentSide === 'left') {
+                // About to read LEFT, so RIGHT was just read - refresh RIGHT with next content
+                // Keep LEFT as is (it's already showing the next content to read)
+                
+                // Update right panel with upcoming content
+                if (currentPageIndex + 1 < pages.length) {
+                    const paragraphs = pages[currentPageIndex + 1].split('\n\n');
+                    rightText.innerHTML = paragraphs.map(p => `<p>${p}</p>`).join('');
+                    rightPageNum.textContent = `Page ${currentPageIndex + 2}`;
+                    rightText.classList.add('fade-in');
+                    setTimeout(() => rightText.classList.remove('fade-in'), 500);
+                } else {
+                    rightText.innerHTML = '<p style="color: #666;">End of script</p>';
+                    rightPageNum.textContent = 'End';
+                }
+                
+                // Make sure left shows current content
+                if (currentPageIndex < pages.length) {
+                    const paragraphs = pages[currentPageIndex].split('\n\n');
+                    leftText.innerHTML = paragraphs.map(p => `<p>${p}</p>`).join('');
+                    leftPageNum.textContent = `Page ${currentPageIndex + 1}`;
+                }
+                
+                // Set left as active
+                leftPanel.classList.add('active');
+                leftPanel.classList.remove('next');
+                rightPanel.classList.remove('active');
+                rightPanel.classList.add('next');
+                
+            } else {
+                // About to read RIGHT, so LEFT was just read - refresh LEFT with next content
+                // Keep RIGHT as is (it's already showing the next content to read)
+                
+                // Update left panel with upcoming content
+                if (currentPageIndex + 1 < pages.length) {
+                    const paragraphs = pages[currentPageIndex + 1].split('\n\n');
+                    leftText.innerHTML = paragraphs.map(p => `<p>${p}</p>`).join('');
+                    leftPageNum.textContent = `Page ${currentPageIndex + 2}`;
+                    leftText.classList.add('fade-in');
+                    setTimeout(() => leftText.classList.remove('fade-in'), 500);
+                } else {
+                    leftText.innerHTML = '<p style="color: #666;">End of script</p>';
+                    leftPageNum.textContent = 'End';
+                }
+                
+                // Make sure right shows current content
+                if (currentPageIndex < pages.length) {
+                    const paragraphs = pages[currentPageIndex].split('\n\n');
+                    rightText.innerHTML = paragraphs.map(p => `<p>${p}</p>`).join('');
+                    rightPageNum.textContent = `Page ${currentPageIndex + 1}`;
+                }
+                
+                // Set right as active
+                rightPanel.classList.add('active');
+                rightPanel.classList.remove('next');
+                leftPanel.classList.remove('active');
+                leftPanel.classList.add('next');
+            }
+        }
+
+        // Advance to next page
+        function nextPage() {
+            // Move to next page in the sequence
+            currentPageIndex += 1;
+            
+            if (currentPageIndex >= pages.length) {
+                // End of script
+                stop();
+                updateStatus('Script Complete! Press Reset to start over', false);
+                return;
+            }
+
+            // Switch which side is active (the side you'll read next)
+            if (currentSide === 'left') {
+                // You just finished reading left, so refresh left with new content
+                // and make right active for reading
+                currentSide = 'right';
+            } else {
+                // You just finished reading right, so refresh right with new content
+                // and make left active for reading
+                currentSide = 'left';
+            }
+
+            displayPages();
+            resetTimer();
+            updateProgress();
+            updateStatus(`Reading Page ${currentPageIndex + 1} of ${pages.length}`, true);
+        }
+
+        // Update progress bar
+        function updateProgress() {
+            const progress = ((currentPageIndex + 1) / pages.length) * 100;
+            progressFill.style.width = `${Math.min(progress, 100)}%`;
+        }
+
+        // Timer functions
+        function startTimer() {
+            timeRemaining = pageDuration;
+            updateTimerDisplay();
+            
+            timerInterval = setInterval(() => {
+                timeRemaining--;
+                updateTimerDisplay();
+                
+                if (timeRemaining <= 0) {
+                    nextPage();
+                }
+            }, 1000);
+        }
+
+        function resetTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+            }
+            if (isPlaying) {
+                startTimer();
+            }
+        }
+
+        function updateTimerDisplay() {
+            if (isPlaying) {
+                timerDisplay.textContent = `Next in ${timeRemaining}s`;
+            } else {
+                timerDisplay.textContent = '--';
+            }
+        }
+
+        // Update status
+        function updateStatus(text, active) {
+            statusText.textContent = text;
+            if (active) {
+                statusIndicator.classList.add('active');
+            } else {
+                statusIndicator.classList.remove('active');
+            }
+        }
+
+        // Start
+        function start() {
+            isPlaying = true;
+            startBtn.classList.add('hidden');
+            pauseBtn.classList.remove('hidden');
+            updateStatus(`Reading Page ${currentPageIndex + 1} of ${pages.length}`, true);
+            startTimer();
+        }
+
+        // Pause
+        function pause() {
+            isPlaying = false;
+            pauseBtn.classList.add('hidden');
+            startBtn.classList.remove('hidden');
+            updateStatus('Paused', false);
+            
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            updateTimerDisplay();
+        }
+
+        // Stop
+        function stop() {
+            isPlaying = false;
+            pauseBtn.classList.add('hidden');
+            startBtn.classList.remove('hidden');
+            
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            updateTimerDisplay();
+        }
+
+        // Reset
+        function reset() {
+            stop();
+            currentSide = 'left';
+            currentPageIndex = 0;
+            displayPages();
+            updateStatus('Ready - Press Start to Begin', false);
+            updateProgress();
+        }
+
+        // Theme management
+        function setTheme(theme) {
+            const root = document.documentElement;
+            
+            document.querySelectorAll('.theme-btn').forEach(btn => btn.classList.remove('active'));
+            
+            if (theme === 'light') {
+                root.style.setProperty('--bg-color', '#f5f5f5');
+                root.style.setProperty('--text-color', '#1a1a1a');
+                root.style.setProperty('--panel-bg', '#ffffff');
+                root.style.setProperty('--border', '#ddd');
+                lightTheme.classList.add('active');
+            } else if (theme === 'high-contrast') {
+                root.style.setProperty('--bg-color', '#000000');
+                root.style.setProperty('--text-color', '#00ff00');
+                root.style.setProperty('--panel-bg', '#000000');
+                root.style.setProperty('--border', '#00ff00');
+                root.style.setProperty('--accent', '#ffff00');
+                highContrastTheme.classList.add('active');
+            } else {
+                root.style.setProperty('--bg-color', '#1a1a1a');
+                root.style.setProperty('--text-color', '#ffffff');
+                root.style.setProperty('--panel-bg', '#0a0a0a');
+                root.style.setProperty('--border', '#333');
+                root.style.setProperty('--accent', '#00ff88');
+                darkTheme.classList.add('active');
+            }
+        }
+
+        // Event listeners
+        startBtn.addEventListener('click', start);
+        pauseBtn.addEventListener('click', pause);
+        resetBtn.addEventListener('click', reset);
+
+        editScriptBtn.addEventListener('click', () => {
+            scriptModal.classList.add('active');
+        });
+
+        saveScriptBtn.addEventListener('click', () => {
+            fullScript = scriptInput.value;
+            parseScript();
+            reset();
+            scriptModal.classList.remove('active');
+        });
+
+        cancelScriptBtn.addEventListener('click', () => {
+            scriptInput.value = fullScript;
+            scriptModal.classList.remove('active');
+        });
+
+        durationControl.addEventListener('input', (e) => {
+            pageDuration = parseInt(e.target.value);
+            durationDisplay.textContent = pageDuration;
+            if (isPlaying) {
+                resetTimer();
+            }
+        });
+
+        fontSizeControl.addEventListener('input', (e) => {
+            const fontSize = e.target.value;
+            leftText.style.fontSize = `${fontSize}px`;
+            rightText.style.fontSize = `${fontSize}px`;
+        });
+
+        darkTheme.addEventListener('click', () => setTheme('dark'));
+        lightTheme.addEventListener('click', () => setTheme('light'));
+        highContrastTheme.addEventListener('click', () => setTheme('high-contrast'));
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (isPlaying) {
+                    pause();
+                } else {
+                    start();
+                }
+            } else if (e.code === 'KeyR') {
+                e.preventDefault();
+                reset();
+            } else if (e.code === 'ArrowRight') {
+                e.preventDefault();
+                if (!isPlaying) {
+                    nextPage();
+                }
+            } else if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                if (!isPlaying && currentPageIndex > 0) {
+                    if (currentSide === 'right') {
+                        currentSide = 'left';
+                        currentPageIndex -= 1;
+                    } else {
+                        currentSide = 'right';
+                        currentPageIndex -= 1;
+                    }
+                    displayPages();
+                    updateProgress();
+                }
+            }
+        });
+
+        // Close modal on outside click
+        scriptModal.addEventListener('click', (e) => {
+            if (e.target === scriptModal) {
+                scriptModal.classList.remove('active');
+            }
+        });
+
+        // Initialize the app
+        init();
+    </script>
+</body>
+</html>
